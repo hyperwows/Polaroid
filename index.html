@@ -174,7 +174,7 @@ async function add(file,mode){
   let double=mode==='2';
   if(mode==='auto')double=!!findGap(await load(file,true));
   const s={file,double,cards:[]},row=document.createElement('section');
-  await build(s,row);
+  s.row=row;await build(s,row);
   $('list').append(row);scans.push(s);
 }
 async function build(s,row){
@@ -248,6 +248,7 @@ const say=t=>$('msg').textContent=t;
 const refresh=()=>{
   document.body.classList.toggle('loaded',scans.length>0);
   document.querySelectorAll('[data-need]').forEach(b=>b.disabled=busy||!scans.length);
+  $('mode').disabled=busy;
 };
 async function run(job){
   if(busy)return;
@@ -396,6 +397,15 @@ $('share').onclick=async()=>{
 // ayar veya kart değişirse hazırlanan dosyalar geçersiz olur
 document.addEventListener('click',e=>{if(e.target.closest('button,input,select')&&e.target.id!=='share')resetShare()},true);
 document.addEventListener('change',resetShare,true);
+$('mode').onchange=()=>run(async()=>{
+  const mode=$('mode').value;
+  for(const [i,s] of scans.entries()){
+    say(`Güncelleniyor ${i+1}/${scans.length}`);
+    s.double=mode==='auto'?!!findGap(await load(s.file,true)):mode==='2';
+    await build(s,s.row);
+  }
+  if(scans.length)say('Kare sayısı tüm dosyalara uygulandı.');
+});
 $('bgon').onchange=$('size').onchange=()=>{
   const insta=$('size').value.includes('x');
   $('bgon').disabled=!insta;$('bg').disabled=!insta||!$('bgon').checked;
