@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Polaroid Stüdyo 6×9</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#3b2a1f">
+<style>
+:root{--bg:#f2e9da;--panel:#fbf6ec;--fg:#33241a;--mute:#7d6857;--line:#d8c7ac;--brown:#5a3d29;--top:#3b2a1f;--cream:#f2e9da}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#241a13;--panel:#30231a;--fg:#f0e5d3;--mute:#bba68f;--line:#4d3a2b;--brown:#a87b55;--top:#160f0a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+header{background:var(--top);color:var(--cream);padding:14px 24px;font:600 21px Georgia,serif}
+nav{position:sticky;top:0;z-index:1;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 24px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:600 13px inherit;font-family:inherit;padding:8px 14px;border-radius:4px;border:1px solid var(--brown);background:transparent;color:var(--fg);cursor:pointer}
+button.main{background:var(--brown);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.sp{flex:1}
+main{padding:24px}
+#drop{display:block;width:100%;padding:32px;border:2px dashed var(--brown);background:var(--panel);font-size:16px}
+#msg{margin:12px 0;color:var(--mute)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+.scan{width:240px;overflow-wrap:anywhere}
+.scan input{width:100%;accent-color:var(--brown)}
+.card canvas{display:block;width:150px;height:225px;background:#fff;box-shadow:0 2px 8px #0004;margin-bottom:8px}
+.card label{margin-right:8px;accent-color:var(--brown)}
+.off canvas{opacity:.25}
+button,select{border-radius:999px;padding:9px 18px;transition:background-color .2s,color .2s,box-shadow .2s,transform .12s}
+button:hover:not(:disabled){background:var(--brown);color:#fff;box-shadow:0 4px 12px #3b2a1f40;transform:translateY(-1px)}
+button.main:hover:not(:disabled){filter:brightness(1.12)}
+button:active:not(:disabled){transform:scale(.97);box-shadow:none}
+select{background:var(--panel)}
+#drop{border-radius:14px}
+#drop:hover:not(:disabled){background:var(--panel);color:var(--fg)}
+section{border-radius:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+nav label{display:flex;gap:6px;align-items:center;accent-color:var(--brown)}
+#bg{width:40px;height:36px;padding:2px;border:1px solid var(--brown);border-radius:10px;background:var(--panel);cursor:pointer}
+#bg:disabled{opacity:.3;cursor:default}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+header{text-align:center}
+main{flex:1;width:100%;max-width:860px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;padding:20px 16px}
+#drop{max-width:560px;min-height:180px}
+.opts,.tools,.actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}
+.bgrow{display:flex;gap:10px;align-items:center}
+#msg{margin:0;text-align:center}
+#list{width:100%}
+section{justify-content:center;text-align:center}
+body:not(.loaded) .tools,body:not(.loaded) .actions,body.loaded #drop{display:none}
+.actions{position:sticky;bottom:0;width:100%;background:var(--panel);border-top:1px solid var(--line);border-radius:14px 14px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+button,select{min-height:44px}
+@media(max-width:600px){
+.opts{flex-direction:column;width:100%}
+.opts select{width:100%;font-size:16px}
+.tools{display:grid;grid-template-columns:1fr 1fr;width:100%}
+.actions button{flex:1}
+.scan{width:100%}
+.card canvas{width:140px;height:210px}
+}
+</style>
+</head>
+<body>
+<header>Polaroid Stüdyo</header>
+<main>
+<button id="drop">JPEG, PNG veya ZIP dosyalarını buraya sürükleyin ya da tıklayıp seçin</button>
+<input type="file" id="files" accept=".jpg,.jpeg,.png,.zip" multiple hidden>
+<div class="opts"><select id="mode" aria-label="Yüklenecek dosyalardaki kare sayısı"><option value="auto">Kare sayısı: otomatik</option><option value="1">Tek kare</option><option value="2">2 kareli tarama</option></select><select id="size" aria-label="JPEG ölçüsü"><option value="1080x1350">Instagram gönderi 4:5</option><option value="1080x1920">Instagram hikâye 9:16</option><option value="600">Baskı 600 dpi</option><option value="300">Baskı 300 dpi</option></select><div class="bgrow"><label><input type="checkbox" id="bgon" checked> Arka plan</label><input type="color" id="bg" value="#e9dcc5" aria-label="Arka plan rengi" title="Arka plan rengi"></div></div>
+<div id="msg" role="status">Tek kare fotoğraf da, 2 kareli tarama da ekleyebilirsiniz. Fotoğraflar cihazınızdan çıkmaz.</div>
+<div class="tools"><button id="pick">Fotoğraf ekle</button><button id="all" data-need>Tümünü seç</button><button id="turnall" data-need>Tümünü çevir</button><button id="clear" data-need>Temizle</button></div>
+<div id="list"></div>
+<div class="actions"><button class="main" id="jpg" data-need>JPEG indir (ZIP)</button><button class="main" id="save" data-need>PDF indir</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let scans=[];
+const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+
+async function load(file,stack){
+  const bmp=await createImageBitmap(file);
+  const land=stack&&bmp.width>bmp.height;
+  const c=canvas(land?bmp.height:bmp.width,land?bmp.width:bmp.height);
+  const x=c.getContext('2d',{willReadFrequently:true});
+  if(land){x.translate(c.width,0);x.rotate(Math.PI/2)}
+  x.drawImage(bmp,0,0);bmp.close();
+  return c;
+}
+// satır veya sütunun parlak noktaları da koyuysa siyah film kabul edilir
+function dark(d,start,step,n){
+  let bright=0;
+  for(let i=0;i<n;i+=4){const p=(start+i*step)*4;if((d[p]+d[p+1]+d[p+2])/3>45)bright++}
+  return bright<n/40;
+}
+function findGap(c){
+  const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data;
+  let best=[0,0],s=null;
+  for(let y=Math.floor(h*.38);y<h*.62;y++){
+    if(dark(d,y*w,1,w)){if(s===null)s=y;if(y-s>best[1]-best[0])best=[s,y]}else s=null;
+  }
+  const ok=best[1]-best[0]>5&&best[1]-best[0]<h*.08;
+  return ok?best:null;
+}
+function frame(c,k,s){
+  let y=k?s.b:0,h=k?c.height-s.b:s.a,x=0,w=c.width;
+  const d=c.getContext('2d').getImageData(0,y,w,h).data;
+  let t=0,b=0,l=0,r=0;
+  while(t<90&&dark(d,t*w,1,w))t++;
+  while(b<110&&dark(d,(h-1-b)*w,1,w))b++;
+  while(l<60&&dark(d,l,w,h))l++;
+  while(r<60&&dark(d,w-1-r,w,h))r++;
+  x=l+4;y+=t+4;w-=l+r+8;h-=t+b+8;
+  if(w/h>1.4){x+=(w-h*1.4)/2;w=h*1.4}else{y+=(h-w/1.4)/2;h=w/1.4}
+  return [x,y,Math.round(w),Math.round(h)];
+}
+function photo(c,k,s,turn){
+  if(!s.double){
+    const q=((c.width>c.height?3:0)+turn)%4,side=q%2;
+    const W=side?c.height:c.width,H=side?c.width:c.height;
+    const w=Math.round(Math.min(W,H*5/7)),ht=Math.round(Math.min(H,W*7/5));
+    const out=canvas(w,ht),g=out.getContext('2d');
+    g.translate(w/2,ht/2);g.rotate(q*Math.PI/2);
+    g.drawImage(c,-c.width/2,-c.height/2);
+    return out;
+  }
+  const [x,y,w,h]=frame(c,k,s);
+  const out=canvas(h,w),g=out.getContext('2d');
+  g.translate(h/2,w/2);g.rotate((turn?1:-1)*Math.PI/2);
+  g.drawImage(c,x,y,w,h,-w/2,-h/2,w,h);
+  return out;
+}
+function draw(c,s){
+  s.cards.forEach((card,k)=>{
+    const g=card.view.getContext('2d');
+    g.fillStyle='#fff';g.fillRect(0,0,300,450);
+    g.drawImage(photo(c,k,s,card.turn),25,25,250,350);
+  });
+}
+
+async function add(file,mode){
+  let double=mode==='2';
+  if(mode==='auto')double=!!findGap(await load(file,true));
+  const s={file,double,cards:[]},row=document.createElement('section');
+  await build(s,row);
+  $('list').append(row);scans.push(s);
+}
+async function build(s,row){
+  const c=await load(s.file,s.double),info=document.createElement('div');
+  info.className='scan';info.textContent=s.file.name;
+  row.textContent='';row.append(info);s.cards=[];
+  const swap=document.createElement('button');
+  swap.textContent=s.double?'Tek kare olarak al':'2 kare olarak al';
+  swap.onclick=()=>run(async()=>{s.double=!s.double;await build(s,row)});
+  if(s.double){
+    [s.a,s.b]=findGap(c)||[Math.round(c.height*.485),Math.round(c.height*.515)];
+    for(const [key,label] of [['a','Üst karenin bittiği yer'],['b','Alt karenin başladığı yer']]){
+      const l=document.createElement('label'),r=document.createElement('input');
+      l.textContent=label;r.type='range';
+      r.min=Math.round(c.height*.3);r.max=Math.round(c.height*.7);r.value=s[key];
+      r.onchange=()=>run(async()=>{s[key]=+r.value;draw(await load(s.file,true),s)});
+      l.append(r);info.append(l);
+    }
+  }
+  info.append(document.createElement('br'),swap);
+  const px=s.double&&c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+  (s.double?[0,1]:[0]).forEach(k=>{
+    const el=document.createElement('div');el.className='card';
+    el.innerHTML='<canvas width="300" height="450"></canvas><label><input type="checkbox" checked> Al</label><button>Çevir</button>';
+    const card={el,view:el.querySelector('canvas'),box:el.querySelector('input'),turn:0};
+    if(s.double){
+      let lit=0;const from=k?s.b:0,to=k?c.height:s.a;
+      for(let p=from*c.width;p<to*c.width;p+=101)if(px[p*4]+px[p*4+1]+px[p*4+2]>180)lit++;
+      if(lit<(to-from)*c.width/101*.02){card.box.checked=false;el.classList.add('off')}
+    }
+    card.box.onchange=()=>el.classList.toggle('off',!card.box.checked);
+    el.querySelector('button').onclick=()=>run(async()=>{card.turn=(card.turn+1)%(s.double?2:4);draw(await load(s.file,s.double),s)});
+    s.cards.push(card);row.append(el);
+  });
+  draw(c,s);
+}
+
+let busy=false;
+const say=t=>$('msg').textContent=t;
+const refresh=()=>{
+  document.body.classList.toggle('loaded',scans.length>0);
+  document.querySelectorAll('[data-need]').forEach(b=>b.disabled=busy||!scans.length);
+};
+async function run(job){
+  if(busy)return;
+  busy=true;document.body.style.cursor='progress';refresh();
+  try{await job()}catch(err){say('İşlem tamamlanamadı: '+err.message)}
+  busy=false;document.body.style.cursor='';refresh();
+}
+
+async function unzip(file){
+  const buf=await file.arrayBuffer(),v=new DataView(buf);
+  let e=buf.byteLength-22;
+  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('geçersiz ZIP');
+  let p=v.getUint32(e+16,true);
+  const out=[];
+  for(let i=0;i<v.getUint16(e+10,true);i++){
+    const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),n=v.getUint16(p+28,true),at=v.getUint32(p+42,true);
+    const name=new TextDecoder().decode(new Uint8Array(buf,p+46,n));
+    p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+    if(!/\.(jpe?g|png)$/i.test(name)||name.includes('__MACOSX'))continue;
+    const start=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true);
+    let data=new Blob([new Uint8Array(buf,start,size)]);
+    if(method===8)data=await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    out.push(new File([data],name.split('/').pop()));
+  }
+  return out;
+}
+const addFiles=list=>run(async()=>{
+  const files=[],failed=[];
+  for(const f of list){
+    if(/\.zip$/i.test(f.name)){try{files.push(...await unzip(f))}catch(err){failed.push(f.name)}}
+    else files.push(f);
+  }
+  files.sort((a,b)=>a.name.localeCompare(b.name,'tr',{numeric:true}));
+  for(const [i,f] of files.entries()){
+    say(`Okunuyor ${i+1}/${files.length}`);
+    try{await add(f,$('mode').value)}catch(err){failed.push(f.name)}
+  }
+  say(failed.length?'Açılamadı: '+failed.join(', '):`${scans.length} dosya yüklendi. Kartları kontrol edin.`);
+});
+
+async function collect(make){
+  const out=[];
+  for(const [i,s] of scans.entries()){
+    say(`Hazırlanıyor ${i+1}/${scans.length}`);
+    if(!s.cards.some(c=>c.box.checked))continue;
+    const c=await load(s.file,s.double);
+    for(const [k,card] of s.cards.entries())
+      if(card.box.checked)out.push(await make(photo(c,k,s,card.turn)));
+  }
+  return out;
+}
+const bytes=async c=>new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/jpeg',.95))).arrayBuffer());
+function download(blob,name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+// Baskıda sayfa 6×9 cm; Instagram'da aynı kart bej zemine ortalanır
+async function page(p,size){
+  const [sw,sh]=size.split('x').map(Number),dpi=sh?0:sw;
+  const back=sh&&$('bgon').checked;
+  // arka plan kapalıysa yalnızca kart kaydedilir
+  const c=canvas(sh?sw:Math.round(6/2.54*dpi),sh?(back?sh:Math.round(sw*1.5)):Math.round(9/2.54*dpi)),g=c.getContext('2d');
+  g.imageSmoothingQuality='high';
+  const cardH=back?Math.round(Math.min(sh*.9,sw*.86*1.5)):c.height,cardW=back?Math.round(cardH/1.5):c.width;
+  const x=Math.round((c.width-cardW)/2),y=Math.round((c.height-cardH)/2),u=cardW/6;
+  if(back){
+    g.fillStyle=$('bg').value;g.fillRect(0,0,c.width,c.height);
+    g.shadowColor='#3b2a1f55';g.shadowBlur=36;g.shadowOffsetY=14;
+  }
+  g.fillStyle='#fff';g.fillRect(x,y,cardW,cardH);
+  g.shadowColor='transparent';
+  g.drawImage(p,x+u*.5,y+u*.5,u*5,u*7);
+  const d=await bytes(c);
+  if(dpi&&d[3]===0xE0){d[13]=1;d[14]=d[16]=dpi>>8;d[15]=d[17]=dpi&255}
+  return d;
+}
+function zip(files){
+  const table=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
+  const parts=[],dir=[];let at=0,dirSize=0;
+  const head=(len,fields)=>{const u=new Uint8Array(len),v=new DataView(u.buffer);for(const [o,val,n] of fields)n===2?v.setUint16(o,val,true):v.setUint32(o,val,true);return u};
+  files.forEach((data,i)=>{
+    const name=new TextEncoder().encode(`polaroid_${String(i+1).padStart(3,'0')}.jpg`);
+    let crc=-1;for(const x of data)crc=table[(crc^x)&255]^(crc>>>8);crc=(crc^-1)>>>0;
+    const common=o=>[[o,crc],[o+4,data.length],[o+8,data.length],[o+12,name.length,2]];
+    parts.push(head(30,[[0,0x04034b50],[4,20,2],[12,33,2],...common(14)]),name,data);
+    dir.push(head(46,[[0,0x02014b50],[4,20,2],[6,20,2],[14,33,2],...common(16),[42,at]]),name);
+    at+=30+name.length+data.length;dirSize+=46+name.length;
+  });
+  const end=head(22,[[0,0x06054b50],[8,files.length,2],[10,files.length,2],[12,dirSize],[16,at]]);
+  return new Blob([...parts,...dir,end],{type:'application/zip'});
+}
+
+$('pick').onclick=$('drop').onclick=()=>$('files').click();
+$('files').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+document.ondragover=e=>e.preventDefault();
+document.ondrop=e=>{e.preventDefault();addFiles([...e.dataTransfer.files])};
+$('all').onclick=()=>scans.forEach(s=>s.cards.forEach(c=>{c.box.checked=true;c.el.classList.remove('off')}));
+$('turnall').onclick=()=>run(async()=>{
+  for(const s of scans){s.cards.forEach(c=>c.turn=s.double?(c.turn+1)%2:(c.turn+2)%4);draw(await load(s.file,s.double),s)}
+});
+$('clear').onclick=()=>{scans=[];$('list').textContent='';say('Liste temizlendi.');refresh()};
+$('save').onclick=()=>run(async()=>{
+  const images=await collect(async p=>({w:p.width,h:p.height,data:await bytes(p)}));
+  if(!images.length)return say('Hiç kart işaretli değil.');
+  download(pdf(images),'polaroid_6x9cm.pdf');say(`${images.length} sayfalık PDF indirildi.`);
+});
+$('jpg').onclick=()=>run(async()=>{
+  const size=$('size').value,images=await collect(p=>page(p,size));
+  if(!images.length)return say('Hiç kart işaretli değil.');
+  download(zip(images),'polaroid_jpeg.zip');say(`${images.length} JPEG, ZIP olarak indirildi.`);
+});
+$('bgon').onchange=$('size').onchange=()=>{
+  const insta=$('size').value.includes('x');
+  $('bgon').disabled=!insta;$('bg').disabled=!insta||!$('bgon').checked;
+};
+refresh();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+function pdf(images){
+  const pt=cm=>(cm*72/2.54).toFixed(3),parts=[],offs=[];let len=0;
+  const put=v=>{const u=typeof v==='string'?new TextEncoder().encode(v):v;parts.push(u);len+=u.length};
+  const obj=(n,body,stream)=>{
+    offs[n]=len;put(`${n} 0 obj\n${body}\n`);
+    if(stream){put('stream\n');put(stream);put('\nendstream\n')}
+    put('endobj\n');
+  };
+  put('%PDF-1.4\n');
+  obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+  obj(2,`<</Type/Pages/Count ${images.length}/Kids[${images.map((_,i)=>3+i*3+' 0 R').join(' ')}]>>`);
+  images.forEach((im,i)=>{
+    const n=3+i*3,cmd=`q ${pt(5)} 0 0 ${pt(7)} ${pt(.5)} ${pt(1.5)} cm /I Do Q`;
+    obj(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pt(6)} ${pt(9)}]/Resources<</XObject<</I ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);
+    obj(n+1,`<</Length ${cmd.length}>>`,cmd);
+    obj(n+2,`<</Type/XObject/Subtype/Image/Width ${im.w}/Height ${im.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${im.data.length}>>`,im.data);
+  });
+  const xref=len,total=3+images.length*3;
+  put(`xref\n0 ${total}\n0000000000 65535 f \n`);
+  for(let n=1;n<total;n++)put(String(offs[n]).padStart(10,'0')+' 00000 n \n');
+  put(`trailer\n<</Size ${total}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+</script>
+</body>
+</html>
