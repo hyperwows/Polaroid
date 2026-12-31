@@ -60,6 +60,14 @@ button,select{min-height:44px}
 .scan{width:100%}
 .card canvas{width:140px;height:210px}
 }
+.card{width:200px}
+.card canvas{margin:0 auto 8px;width:180px;height:270px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.pad button{padding:0;touch-action:manipulation}
+.pad button:last-child{grid-column:1/-1}
+.edge{display:grid;grid-auto-rows:auto;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.edge{text-align:center}
+@media(max-width:600px){.card canvas{width:180px;height:270px}}
 </style>
 </head>
 <body>
@@ -111,30 +119,49 @@ function frame(c,k,s){
   while(l<60&&dark(d,l,w,h))l++;
   while(r<60&&dark(d,w-1-r,w,h))r++;
   x=l+4;y+=t+4;w-=l+r+8;h-=t+b+8;
-  if(w/h>1.4){x+=(w-h*1.4)/2;w=h*1.4}else{y+=(h-w/1.4)/2;h=w/1.4}
   return [x,y,Math.round(w),Math.round(h)];
 }
-function photo(c,k,s,turn){
-  if(!s.double){
-    const q=((c.width>c.height?3:0)+turn)%4,side=q%2;
-    const W=side?c.height:c.width,H=side?c.width:c.height;
-    const w=Math.round(Math.min(W,H*5/7)),ht=Math.round(Math.min(H,W*7/5));
-    const out=canvas(w,ht),g=out.getContext('2d');
-    g.translate(w/2,ht/2);g.rotate(q*Math.PI/2);
-    g.drawImage(c,-c.width/2,-c.height/2);
-    return out;
-  }
-  const [x,y,w,h]=frame(c,k,s);
-  const out=canvas(h,w),g=out.getContext('2d');
-  g.translate(h/2,w/2);g.rotate((turn?1:-1)*Math.PI/2);
-  g.drawImage(c,x,y,w,h,-w/2,-h/2,w,h);
+// döndürülmüş, henüz kırpılmamış kare
+function full(c,k,s,turn){
+  const [x,y,w,ht]=s.double?frame(c,k,s):[0,0,c.width,c.height];
+  const q=s.double?(turn?1:3):((c.width>c.height?3:0)+turn)%4,side=q%2;
+  const out=canvas(side?ht:w,side?w:ht),g=out.getContext('2d');
+  g.translate(out.width/2,out.height/2);g.rotate(q*Math.PI/2);
+  g.drawImage(c,x,y,w,ht,-w/2,-ht/2,w,ht);
   return out;
+}
+// 5×7 kırpma: z yakınlaştırma, dx ve dy konum (-1 ile 1 arası)
+function photo(c,k,s,card){
+  const f=full(c,k,s,card.turn);
+  const w=Math.min(f.width,f.height*5/7)/card.z,ht=w*7/5;
+  const out=canvas(Math.round(w),Math.round(ht));
+  out.getContext('2d').drawImage(f,(f.width-w)*(card.dx+1)/2,(f.height-ht)*(card.dy+1)/2,w,ht,0,0,out.width,out.height);
+  return out;
+}
+// ayrıntının en yoğun olduğu kadrajı seçer, merkeze hafif öncelik verir
+function optimum(f){
+  const r=200/Math.max(f.width,f.height),W=Math.round(f.width*r),H=Math.round(f.height*r);
+  const g=canvas(W,H).getContext('2d',{willReadFrequently:true});
+  g.drawImage(f,0,0,W,H);
+  const d=g.getImageData(0,0,W,H).data,wide=W/H>5/7,n=wide?W:H,line=new Array(n).fill(0);
+  for(let y=1;y<H;y++)for(let x=1;x<W;x++){
+    const i=(y*W+x)*4+1;
+    line[wide?x:y]+=Math.abs(d[i]-d[i-4])+Math.abs(d[i]-d[i-W*4]);
+  }
+  const win=Math.round(wide?H*5/7:W*7/5),slack=n-win;
+  let best=0,top=-1;
+  for(let p=0;p<=slack;p++){
+    let sum=0;for(let i=p;i<p+win;i++)sum+=line[i];
+    const off=slack?p/slack*2-1:0,score=sum*(1-.25*Math.abs(off));
+    if(score>top){top=score;best=off}
+  }
+  return {z:1,dx:wide?best:0,dy:wide?0:best};
 }
 function draw(c,s){
   s.cards.forEach((card,k)=>{
     const g=card.view.getContext('2d');
     g.fillStyle='#fff';g.fillRect(0,0,300,450);
-    g.drawImage(photo(c,k,s,card.turn),25,25,250,350);
+    g.drawImage(photo(c,k,s,card),25,25,250,350);
   });
 }
 
@@ -155,11 +182,16 @@ async function build(s,row){
   if(s.double){
     [s.a,s.b]=findGap(c)||[Math.round(c.height*.485),Math.round(c.height*.515)];
     for(const [key,label] of [['a','Üst karenin bittiği yer'],['b','Alt karenin başladığı yer']]){
-      const l=document.createElement('label'),r=document.createElement('input');
-      l.textContent=label;r.type='range';
-      r.min=Math.round(c.height*.3);r.max=Math.round(c.height*.7);r.value=s[key];
-      r.onchange=()=>run(async()=>{s[key]=+r.value;draw(await load(s.file,true),s)});
-      l.append(r);info.append(l);
+      const l=document.createElement('div');l.className='edge';const cap=document.createElement('span');cap.textContent=label;cap.style.gridColumn='1/-1';l.append(cap);
+      for(const [text,step] of [['▲ Yukarı',-10],['▼ Aşağı',10]]){
+        const b=document.createElement('button');b.textContent=text;
+        b.onclick=()=>run(async()=>{
+          s[key]=Math.max(Math.round(c.height*.3),Math.min(Math.round(c.height*.7),s[key]+step));
+          draw(await load(s.file,true),s);
+        });
+        l.append(b);
+      }
+      info.append(l);
     }
   }
   info.append(document.createElement('br'),swap);
@@ -167,14 +199,34 @@ async function build(s,row){
   (s.double?[0,1]:[0]).forEach(k=>{
     const el=document.createElement('div');el.className='card';
     el.innerHTML='<canvas width="300" height="450"></canvas><label><input type="checkbox" checked> Al</label><button>Çevir</button>';
-    const card={el,view:el.querySelector('canvas'),box:el.querySelector('input'),turn:0};
+    const card={el,view:el.querySelector('canvas'),box:el.querySelector('input'),turn:0,z:1,dx:0,dy:0};
     if(s.double){
       let lit=0;const from=k?s.b:0,to=k?c.height:s.a;
       for(let p=from*c.width;p<to*c.width;p+=101)if(px[p*4]+px[p*4+1]+px[p*4+2]>180)lit++;
       if(lit<(to-from)*c.width/101*.02){card.box.checked=false;el.classList.add('off')}
     }
     card.box.onchange=()=>el.classList.toggle('off',!card.box.checked);
-    el.querySelector('button').onclick=()=>run(async()=>{card.turn=(card.turn+1)%(s.double?2:4);draw(await load(s.file,s.double),s)});
+    el.querySelector('button').onclick=()=>run(async()=>{Object.assign(card,{turn:(card.turn+1)%(s.double?2:4),z:1,dx:0,dy:0});draw(await load(s.file,s.double),s)});
+    const pad=document.createElement('div');pad.className='pad';
+    const clamp=v=>Math.max(-1,Math.min(1,v));
+    for(const [text,name,act] of [
+      ['−','Uzaklaştır',()=>card.z=Math.max(1,card.z/1.15)],
+      ['▲','Kadrajı yukarı al',()=>card.dy=clamp(card.dy-.2)],
+      ['+','Yakınlaştır',()=>card.z=Math.min(3,card.z*1.15)],
+      ['◀','Kadrajı sola al',()=>card.dx=clamp(card.dx-.2)],
+      ['▼','Kadrajı aşağı al',()=>card.dy=clamp(card.dy+.2)],
+      ['▶','Kadrajı sağa al',()=>card.dx=clamp(card.dx+.2)],
+      ['Optimum','Optimum kırpma',null]
+    ]){
+      const b=document.createElement('button');b.textContent=text;b.setAttribute('aria-label',name);
+      b.onclick=()=>run(async()=>{
+        const img=await load(s.file,s.double);
+        if(act)act();else Object.assign(card,optimum(full(img,k,s,card.turn)));
+        draw(img,s);
+      });
+      pad.append(b);
+    }
+    el.append(pad);
     s.cards.push(card);row.append(el);
   });
   draw(c,s);
@@ -233,7 +285,7 @@ async function collect(make){
     if(!s.cards.some(c=>c.box.checked))continue;
     const c=await load(s.file,s.double);
     for(const [k,card] of s.cards.entries())
-      if(card.box.checked)out.push(await make(photo(c,k,s,card.turn)));
+      if(card.box.checked)out.push(await make(photo(c,k,s,card)));
   }
   return out;
 }
