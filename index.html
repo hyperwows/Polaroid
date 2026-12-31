@@ -68,6 +68,9 @@ button,select{min-height:44px}
 .edge{display:grid;grid-auto-rows:auto;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .edge{text-align:center}
 @media(max-width:600px){.card canvas{width:180px;height:270px}}
+.pad+.one{width:100%;margin-top:8px}
+[hidden]{display:none!important}
+@media(max-width:600px){.actions{gap:8px}.actions button{flex:1 1 40%}}
 </style>
 </head>
 <body>
@@ -79,7 +82,9 @@ button,select{min-height:44px}
 <div id="msg" role="status">Tek kare fotoğraf da, 2 kareli tarama da ekleyebilirsiniz. Fotoğraflar cihazınızdan çıkmaz.</div>
 <div class="tools"><button id="pick">Fotoğraf ekle</button><button id="all" data-need>Tümünü seç</button><button id="turnall" data-need>Tümünü çevir</button><button id="clear" data-need>Temizle</button></div>
 <div id="list"></div>
-<div class="actions"><button class="main" id="jpg" data-need>JPEG indir (ZIP)</button><button class="main" id="save" data-need>PDF indir</button></div>
+<div class="actions"><button class="main" id="share" data-need hidden>Paylaş / Galeriye kaydet</button>
+<button class="main" id="jpg" data-need>JPEG indir</button>
+<button id="zipb" data-need>ZIP indir</button><button class="main" id="save" data-need>PDF indir</button></div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -226,7 +231,13 @@ async function build(s,row){
       });
       pad.append(b);
     }
-    el.append(pad);
+    const one=document.createElement('button');one.textContent='Bu kartı indir';one.className='one';
+    one.onclick=()=>run(async()=>{
+      const data=await page(photo(await load(s.file,s.double),k,s,card),$('size').value);
+      const nr=[...document.querySelectorAll('.card')].indexOf(el)+1;
+      download(new Blob([data],{type:'image/jpeg'}),jpgName(nr-1));say('Kart indirildi.');
+    });
+    el.append(pad,one);
     s.cards.push(card);row.append(el);
   });
   draw(c,s);
@@ -345,11 +356,46 @@ $('save').onclick=()=>run(async()=>{
   if(!images.length)return say('Hiç kart işaretli değil.');
   download(pdf(images),'polaroid_6x9cm.pdf');say(`${images.length} sayfalık PDF indirildi.`);
 });
+const jpgName=i=>`polaroid_${String(i+1).padStart(3,'0')}.jpg`;
+const jpegs=()=>{const size=$('size').value;return collect(p=>page(p,size))};
 $('jpg').onclick=()=>run(async()=>{
-  const size=$('size').value,images=await collect(p=>page(p,size));
+  const images=await jpegs();
+  if(!images.length)return say('Hiç kart işaretli değil.');
+  for(const [i,d] of images.entries()){
+    download(new Blob([d],{type:'image/jpeg'}),jpgName(i));
+    await new Promise(r=>setTimeout(r,500));
+  }
+  say(`${images.length} JPEG indirmeye gönderildi. Eksik varsa tarayıcıda çoklu indirmeye izin verin veya ZIP kullanın.`);
+});
+$('zipb').onclick=()=>run(async()=>{
+  const images=await jpegs();
   if(!images.length)return say('Hiç kart işaretli değil.');
   download(zip(images),'polaroid_jpeg.zip');say(`${images.length} JPEG, ZIP olarak indirildi.`);
 });
+
+// Paylaşım iki adımlı: dosyalar önce hazırlanır, ikinci dokunuşta paylaşım menüsü açılır
+let queue=[];
+const canShare=!!(navigator.canShare&&navigator.canShare({files:[new File([''],'a.jpg',{type:'image/jpeg'})]}));
+$('share').hidden=!canShare;
+function resetShare(){queue=[];$('share').textContent='Paylaş / Galeriye kaydet'}
+const label=()=>$('share').textContent=`Şimdi paylaş (${Math.min(10,queue.length)} fotoğraf)`;
+$('share').onclick=async()=>{
+  if(!queue.length)return run(async()=>{
+    queue=(await jpegs()).map((d,i)=>new File([d],jpgName(i),{type:'image/jpeg'}));
+    if(!queue.length)return say('Hiç kart işaretli değil.');
+    label();say('Hazır. Paylaşmak için butona tekrar dokunun.');
+  });
+  try{
+    await navigator.share({files:queue.slice(0,10)});
+    queue=queue.slice(10);
+    if(queue.length){label();say(`${queue.length} fotoğraf kaldı.`)}else{resetShare();say('Paylaşım tamamlandı.')}
+  }catch(err){
+    if(err.name!=='AbortError')say('Paylaşılamadı. JPEG indir butonunu kullanın.');
+  }
+};
+// ayar veya kart değişirse hazırlanan dosyalar geçersiz olur
+document.addEventListener('click',e=>{if(e.target.closest('button,input,select')&&e.target.id!=='share')resetShare()},true);
+document.addEventListener('change',resetShare,true);
 $('bgon').onchange=$('size').onchange=()=>{
   const insta=$('size').value.includes('x');
   $('bgon').disabled=!insta;$('bg').disabled=!insta||!$('bgon').checked;
